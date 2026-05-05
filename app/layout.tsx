@@ -11,21 +11,8 @@ export const metadata: Metadata = {
   description: '探索數位實驗高中各社團資訊、章程、社群媒體與幹部名單',
   generator: 'v0.app',
   icons: {
-    icon: [
-      {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
-    ],
-    apple: '/apple-icon.png',
+    icon: 'https://tschool-students.github.io/favicon.ico',
+    apple: 'https://tschool-students.github.io/favicon.ico',
   },
 }
 

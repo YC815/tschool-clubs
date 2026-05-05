@@ -36,15 +36,15 @@ function parseCSV(csvText: string): Record<string, string>[] {
   const text = csvText.replace(/^﻿/, "")
   const lines = text.split(/\r?\n/)
 
-  // Find header row (first row that has a recognisable column keyword)
-  const HEADER_KEYWORDS = ["name", "名稱", "title", "id"]
+  // Find header row: prefer a row where both "id" and "name" appear as exact cells
+  // (handles sheets that have a human-readable row before the machine-readable header)
   let headerIndex = 0
   let headers: string[] = []
 
   for (let i = 0; i < Math.min(lines.length, 15); i++) {
     const cells = parseCSVLine(lines[i])
-    const lower = cells.map((c) => c.toLowerCase())
-    if (HEADER_KEYWORDS.some((kw) => lower.some((c) => c.includes(kw)))) {
+    const lower = cells.map((c) => c.toLowerCase().trim())
+    if (lower.includes("id") && lower.includes("name")) {
       headerIndex = i
       headers = lower
       break

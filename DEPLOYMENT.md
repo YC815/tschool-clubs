@@ -33,13 +33,20 @@
 
 > **分類標籤說明**：`category` 欄填什麼，前端就會動態新增一個篩選按鈕。例如填 `學術`、`藝術`、`體育`、`服務`，頁面上就會出現這四個按鈕。不需要事先設定，完全由 Sheet 資料決定。
 
-### 1-3. 試算表範例（前三行）
+### 1-3. 試算表格式（固定 4 行結構）
+
+試算表**前 4 行**請照以下格式固定填寫，從**第 5 行**起才是社團資料：
 
 ```
-id,name,category,description,charter_url,cover_image,gallery,instagram,officer1_role,officer1_name,officer2_role,officer2_name
-programming,程式設計社,學術,學習演算法與競賽程式設計,https://docs.google.com/xxx,https://images.unsplash.com/photo-xxx,https://img1.jpg,https://instagram.com/prog,社長,陳小明,副社長,林小華
-photography,攝影社,藝術,探索光影藝術記錄美好瞬間,,https://images.unsplash.com/photo-yyy,,https://instagram.com/photo,社長,張美玲,,
+官網後台資料：社團資訊彙整,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,
+序號,社團名稱,類別,敘述,更多資訊,,,Instagram 帳號,Facebook 帳號,Discord 帳號,Line 帳號,第一負責人職稱,第一負責人姓名,第二負責人職稱,第二負責人姓名
+id,name,category,description,charter_url,cover_image,gallery,instagram,facebook,discord,line,officer1_role,officer1_name,officer2_role,officer2_name
+programming,程式設計社,學術,學習演算法與競賽程式設計,https://docs.google.com/xxx,https://images.unsplash.com/photo-xxx,https://img1.jpg,https://instagram.com/prog,,,, 社長,陳小明,副社長,林小華
+photography,攝影社,藝術,探索光影藝術記錄美好瞬間,,https://images.unsplash.com/photo-yyy,,https://instagram.com/photo,,,, 社長,張美玲,,
 ```
+
+> 第 1 行為標題說明、第 2 行為空白、第 3 行為中文欄位說明、**第 4 行為程式讀取的欄位名稱**（不可修改）。
 
 ---
 
