@@ -72,13 +72,13 @@ export function ClubCard({ club }: ClubCardProps) {
 
   return (
     <>
-      <Card className="group overflow-hidden border-border/50 bg-card/50 backdrop-blur-sm gap-3 transition-all hover:border-primary/50 hover:shadow-xl hover:shadow-primary/10 hover:-translate-y-0.5">
+      <Card
+        className="group cursor-pointer overflow-hidden border-border/50 bg-card/50 backdrop-blur-sm gap-3 transition-all hover:border-primary/50 hover:shadow-xl hover:shadow-primary/10 hover:-translate-y-0.5"
+        onClick={() => setGalleryOpen(true)}
+      >
         {/* Cover Image */}
         {club.coverImage && (
-          <div
-            className="relative h-52 cursor-pointer overflow-hidden"
-            onClick={() => setGalleryOpen(true)}
-          >
+          <div className="relative h-52 overflow-hidden">
             <Image
               src={club.coverImage}
               alt={club.name}
@@ -113,6 +113,7 @@ export function ClubCard({ club }: ClubCardProps) {
                 href={club.charterUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
                 className="text-sm text-muted-foreground transition-colors hover:text-primary"
               >
                 社團章程
@@ -132,7 +133,7 @@ export function ClubCard({ club }: ClubCardProps) {
                   asChild
                   className="h-8 gap-2 border-border/50 bg-secondary/50 text-secondary-foreground hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
                 >
-                  <a href={social.url} target="_blank" rel="noopener noreferrer">
+                  <a href={social.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
                     {getSocialIcon(social.platform)}
                     {social.platform}
                   </a>
@@ -254,7 +255,7 @@ export function ClubCard({ club }: ClubCardProps) {
                         asChild
                         className="h-8 gap-2 border-border/50 bg-secondary/50 text-secondary-foreground hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
                       >
-                        <a href={social.url} target="_blank" rel="noopener noreferrer">
+                        <a href={social.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
                           {getSocialIcon(social.platform)}
                           {social.platform}
                         </a>

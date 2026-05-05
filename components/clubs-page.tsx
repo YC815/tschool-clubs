@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { ClubCard } from "@/components/club-card"
 import type { Club } from "@/lib/club-data"
 import type { FetchDebug } from "@/lib/fetch-clubs"
-import { Search, AlertTriangle } from "lucide-react"
+import { Search, AlertTriangle, ExternalLink } from "lucide-react"
 
 interface ClubsPageProps {
   initialClubs: Club[]
@@ -31,6 +31,14 @@ export function ClubsPage({ initialClubs, initialCategories, debug }: ClubsPageP
     <div className="min-h-screen bg-background">
       {/* Hero */}
       <header className="relative overflow-hidden bg-gradient-to-br from-primary/15 via-background to-secondary/30 pb-14 pt-16">
+        <div className="absolute right-4 top-4 sm:right-6 sm:top-5">
+          <a href="https://tschool-students.github.io/" target="_blank" rel="noopener noreferrer">
+            <Button variant="outline" size="sm" className="gap-2 border-primary/30 text-primary hover:bg-primary/10 hover:border-primary/60">
+              <ExternalLink className="h-3.5 w-3.5" />
+              學生會官方網站
+            </Button>
+          </a>
+        </div>
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-20 left-1/4 h-72 w-72 rounded-full bg-primary/20 blur-3xl"
