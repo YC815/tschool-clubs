@@ -28,8 +28,8 @@
 | `officer1_name` | 否 | 第 1 位幹部姓名 | `陳小明` |
 | `officer2_role` | 否 | 第 2 位幹部職稱 | `副社長` |
 | `officer2_name` | 否 | 第 2 位幹部姓名 | `林小華` |
-| `officer3_role` ~ `officer6_role` | 否 | 最多支援 6 位幹部 | |
-| `officer3_name` ~ `officer6_name` | 否 | | |
+| `officer3_role` ~ `officer10_role` | 否 | 最多支援 10 位幹部 | |
+| `officer3_name` ~ `officer10_name` | 否 | | |
 
 > **分類標籤說明**：`category` 欄填什麼，前端就會動態新增一個篩選按鈕。例如填 `學術`、`藝術`、`體育`、`服務`，頁面上就會出現這四個按鈕。不需要事先設定，完全由 Sheet 資料決定。
 

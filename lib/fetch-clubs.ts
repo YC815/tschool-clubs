@@ -92,7 +92,7 @@ function parseSocialMedia(row: Record<string, string>) {
 
 function parseOfficers(row: Record<string, string>) {
   const officers: { role: string; name: string }[] = []
-  for (let i = 1; i <= 6; i++) {
+  for (let i = 1; i <= 10; i++) {
     const role = row[`officer${i}_role`]
     const name = row[`officer${i}_name`]
     if (role && name) officers.push({ role, name })
