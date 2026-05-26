@@ -48,9 +48,6 @@ const NAV_HEIGHT    = 64   // sticky nav (h-16)
 const HEADER_OFFSET = 80   // breathing room above the first row in virtual canvas
 const VIRTUAL_WIDTH = 1440 // design-time canvas width — scaled to fit any viewport
 
-// Title takes the centre slot of the first row, so cards naturally wrap around it.
-const TITLE_SLOT = 1
-
 function getSlotLayout(slotIndex: number) {
   const col = slotIndex % 3
   const row = Math.floor(slotIndex / 3)
@@ -64,26 +61,31 @@ function getSlotLayout(slotIndex: number) {
   }
 }
 
-// Reserve TITLE_SLOT for the heading; shift any card that would land on or after it.
-function getCardSlot(cardIndex: number) {
-  return cardIndex >= TITLE_SLOT ? cardIndex + 1 : cardIndex
+// Reserve the most centrally-located slot for the title so cards never overlap
+// the heading. Falls back to slot 0 only when there are no clubs.
+function pickTitleSlot(numClubs: number): number {
+  const totalSlots = numClubs + 1
+  const numRows    = Math.ceil(totalSlots / 3)
+  const middleRow  = Math.floor((numRows - 1) / 2)
+  return Math.min(middleRow * 3 + 1, Math.max(0, totalSlots - 1))
 }
 
 export function ClubsPage({ initialClubs, initialCategories: _, debug }: ClubsPageProps) {
-  // Title vertically aligns with the centre column's first-row slot
-  const titleSlot = getSlotLayout(TITLE_SLOT)
-  const titleTop  = titleSlot.top - 30
+  // Pick the slot whose grid position is closest to the canvas centre
+  const TITLE_SLOT = pickTitleSlot(initialClubs.length)
+  const getCardSlot = (cardIndex: number) =>
+    cardIndex >= TITLE_SLOT ? cardIndex + 1 : cardIndex
 
-  // Virtual canvas height = bottom edge of the lowest card / title + a small pad.
-  // Everything lives inside this fixed-size virtual canvas, then we scale it to
-  // fit `100vh - NAV_HEIGHT` so the page never scrolls.
+  // Virtual canvas height = bottom edge of the lowest occupied slot + small pad.
+  // Includes the title slot itself so the canvas always has room for the heading.
   const BOTTOM_PADDING = 80
-  const cardBottoms = initialClubs.map((_, idx) => {
-    const layout = getSlotLayout(getCardSlot(idx))
-    return layout.top + layout.height
-  })
-  const titleBottom = titleTop + 120  // approx h1 height
-  const virtualHeight = Math.max(...cardBottoms, titleBottom, 600) + BOTTOM_PADDING
+  const totalSlots = initialClubs.length + 1
+  const allBottoms: number[] = []
+  for (let i = 0; i < totalSlots; i++) {
+    const l = getSlotLayout(i)
+    allBottoms.push(l.top + l.height)
+  }
+  const virtualHeight = Math.max(...allBottoms, 600) + BOTTOM_PADDING
 
   // Compute scale on mount + window resize so the virtual canvas fits the
   // available area (viewport minus nav). Capped at 1 so we never up-scale.
@@ -170,11 +172,8 @@ export function ClubsPage({ initialClubs, initialCategories: _, debug }: ClubsPa
               transformOrigin: "center center",
             }}
           >
-            {/* Centred title — in the centre column's first-row slot */}
-            <div
-              className="pointer-events-none select-none absolute flex justify-center z-10"
-              style={{ top: titleTop, left: 0, width: VIRTUAL_WIDTH }}
-            >
+            {/* Centred title — guaranteed centre of the virtual canvas (both axes) */}
+            <div className="pointer-events-none select-none absolute inset-0 flex items-center justify-center z-10">
               <h1
                 className="text-[80px] xl:text-[108px] font-bold text-center text-graphite"
                 style={{ letterSpacing: "-0.04em", lineHeight: 0.9 }}
