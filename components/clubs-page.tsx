@@ -1,12 +1,10 @@
 "use client"
 
-import { useState } from "react"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
+import { useEffect, useState } from "react"
 import { ClubCard } from "@/components/club-card"
 import type { Club } from "@/lib/club-data"
 import type { FetchDebug } from "@/lib/fetch-clubs"
-import { Search, AlertTriangle, ExternalLink } from "lucide-react"
+import { AlertTriangle, ExternalLink } from "lucide-react"
 
 interface ClubsPageProps {
   initialClubs: Club[]
@@ -14,194 +12,263 @@ interface ClubsPageProps {
   debug: FetchDebug
 }
 
-export function ClubsPage({ initialClubs, initialCategories, debug }: ClubsPageProps) {
-  const [searchQuery, setSearchQuery] = useState("")
-  const [selectedCategory, setSelectedCategory] = useState("全部")
+// ── Scattered layout ─────────────────────────────────────────────────────────
+// 3 columns with deterministic vertical offsets — no randomness, SSR-safe
+const COL_CONFIG = [
+  { leftPct: 5,  topOffset: 0   },  // left   — anchored to row start
+  { leftPct: 37, topOffset: 110 },  // center — offset 110px down
+  { leftPct: 67, topOffset: 55  },  // right  — offset 55px down
+] as const
 
-  const filteredClubs = initialClubs.filter((club) => {
-    const matchesSearch =
-      club.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      club.description.toLowerCase().includes(searchQuery.toLowerCase())
-    const matchesCategory =
-      selectedCategory === "全部" || club.category === selectedCategory
-    return matchesSearch && matchesCategory
+// Card size templates — mix of landscape (w>h), portrait (h>w) and near-square.
+// 3 sizes per column cycle deterministically by row to stay SSR-safe.
+const COL_SIZES = [
+  // left column
+  [
+    { w: 240, h: 180 },  // landscape
+    { w: 195, h: 250 },  // portrait
+    { w: 215, h: 210 },  // near-square
+  ],
+  // center column
+  [
+    { w: 205, h: 265 },  // portrait
+    { w: 250, h: 170 },  // landscape
+    { w: 220, h: 235 },  // portrait-ish
+  ],
+  // right column
+  [
+    { w: 235, h: 175 },  // landscape
+    { w: 185, h: 245 },  // portrait
+    { w: 225, h: 200 },  // landscape
+  ],
+] as const
+
+const ROW_HEIGHT    = 440  // px — vertical spacing between rows
+const NAV_HEIGHT    = 64   // sticky nav (h-16)
+const HEADER_OFFSET = 80   // breathing room above the first row in virtual canvas
+const VIRTUAL_WIDTH = 1440 // design-time canvas width — scaled to fit any viewport
+
+// Title takes the centre slot of the first row, so cards naturally wrap around it.
+const TITLE_SLOT = 1
+
+function getSlotLayout(slotIndex: number) {
+  const col = slotIndex % 3
+  const row = Math.floor(slotIndex / 3)
+  const { w, h } = COL_SIZES[col][row % 3]
+  return {
+    // leftPct is interpreted against VIRTUAL_WIDTH so positions scale predictably
+    leftPx: (COL_CONFIG[col].leftPct / 100) * VIRTUAL_WIDTH,
+    top:    row * ROW_HEIGHT + COL_CONFIG[col].topOffset + HEADER_OFFSET,
+    width:  w,
+    height: h,
+  }
+}
+
+// Reserve TITLE_SLOT for the heading; shift any card that would land on or after it.
+function getCardSlot(cardIndex: number) {
+  return cardIndex >= TITLE_SLOT ? cardIndex + 1 : cardIndex
+}
+
+export function ClubsPage({ initialClubs, initialCategories: _, debug }: ClubsPageProps) {
+  // Title vertically aligns with the centre column's first-row slot
+  const titleSlot = getSlotLayout(TITLE_SLOT)
+  const titleTop  = titleSlot.top - 30
+
+  // Virtual canvas height = bottom edge of the lowest card / title + a small pad.
+  // Everything lives inside this fixed-size virtual canvas, then we scale it to
+  // fit `100vh - NAV_HEIGHT` so the page never scrolls.
+  const BOTTOM_PADDING = 80
+  const cardBottoms = initialClubs.map((_, idx) => {
+    const layout = getSlotLayout(getCardSlot(idx))
+    return layout.top + layout.height
   })
+  const titleBottom = titleTop + 120  // approx h1 height
+  const virtualHeight = Math.max(...cardBottoms, titleBottom, 600) + BOTTOM_PADDING
+
+  // Compute scale on mount + window resize so the virtual canvas fits the
+  // available area (viewport minus nav). Capped at 1 so we never up-scale.
+  const [scale, setScale] = useState(1)
+
+  useEffect(() => {
+    const recalc = () => {
+      const availH = window.innerHeight - NAV_HEIGHT
+      const availW = window.innerWidth
+      setScale(Math.min(availW / VIRTUAL_WIDTH, availH / virtualHeight, 1))
+    }
+    recalc()
+    window.addEventListener("resize", recalc)
+    return () => window.removeEventListener("resize", recalc)
+  }, [virtualHeight])
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Hero */}
-      <header className="relative overflow-hidden bg-gradient-to-br from-primary/15 via-background to-secondary/30 pb-14 pt-16">
-        <div className="absolute right-4 top-4 sm:right-6 sm:top-5">
-          <a href="https://tschool-students.github.io/" target="_blank" rel="noopener noreferrer">
-            <Button variant="outline" size="sm" className="gap-2 border-primary/30 text-primary hover:bg-primary/10 hover:border-primary/60">
-              <ExternalLink className="h-3.5 w-3.5" />
-              學生會官方網站
-            </Button>
-          </a>
-        </div>
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-20 left-1/4 h-72 w-72 rounded-full bg-primary/20 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-10 right-1/4 h-56 w-56 rounded-full bg-accent/15 blur-2xl"
-        />
-        <div className="relative mx-auto max-w-7xl px-4 text-center sm:px-6 lg:px-8">
-          <span className="mb-5 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3.5 py-1 text-xs font-semibold tracking-wide text-primary">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-            數位實驗高中
-          </span>
-          <h1 className="mt-1 text-4xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-            社團總覽
-          </h1>
-          <div className="mx-auto mt-8 max-w-lg">
-            <div className="relative">
-              <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="search"
-                placeholder="搜尋社團名稱或簡介..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-12 rounded-xl border-border/60 bg-card pl-12 pr-4 text-base shadow-md focus:border-primary"
-              />
-            </div>
-          </div>
-        </div>
-      </header>
+    <div
+      className="bg-canvas text-graphite overflow-hidden"
+      style={{ height: "100vh" }}
+    >
 
-      {/* Sticky Toolbar — category filters only */}
-      <div className="sticky top-0 z-20 border-b border-border/50 bg-background/85 backdrop-blur-md">
-        <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-1.5">
-              {initialCategories.map((category) => (
-                <Button
-                  key={category}
-                  variant={selectedCategory === category ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setSelectedCategory(category)}
-                  className={
-                    selectedCategory === category
-                      ? "bg-primary text-primary-foreground"
-                      : "border-border/50 bg-card/50 hover:border-primary/50 hover:bg-primary/10"
-                  }
-                >
-                  {category}
-                </Button>
-              ))}
-            </div>
-            <span className="hidden shrink-0 text-sm text-muted-foreground sm:inline">
-              共{" "}
-              <span className="font-medium text-foreground">{filteredClubs.length}</span>{" "}
-              個社團
-              {selectedCategory !== "全部" && (
-                <>
-                  {" "}·{" "}
-                  <span className="font-medium text-primary">{selectedCategory}</span>
-                </>
-              )}
+      {/* ── Navigation ── */}
+      <nav className="h-16 bg-canvas/95 backdrop-blur-sm border-b border-ink-black/10">
+        <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between px-5 sm:px-8">
+          <a href="#" className="flex flex-col leading-none gap-0.5">
+            <span className="text-[14px] font-normal tracking-tight text-graphite">
+              數位實驗高中
             </span>
+            <span className="text-[10px] font-light tracking-[0.14em] uppercase text-ash-gray">
+              Clubs · 社團總覽
+            </span>
+          </a>
+          <div className="flex items-center gap-2.5">
+            <a
+              href="https://tschool-students.github.io/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden sm:inline-flex items-center gap-1.5 h-8 rounded-full border border-ink-black px-4 text-[12px] font-light text-graphite transition-colors duration-150 hover:bg-graphite hover:text-paper-white"
+            >
+              學生會官網
+              <ExternalLink className="h-3 w-3" />
+            </a>
           </div>
         </div>
+      </nav>
+
+      {/* ── Mobile / Tablet layout (hidden lg+) ── */}
+      <div
+        className="lg:hidden columns-1 sm:columns-2 [column-gap:1.5rem] px-5 sm:px-8 pt-10 pb-16 overflow-y-auto"
+        style={{ height: `calc(100vh - ${NAV_HEIGHT}px)` }}
+      >
+        {initialClubs.length === 0 && (
+          <DebugPanel debug={debug} />
+        )}
+        {initialClubs.map((club, idx) => (
+          <div key={club.id} className="break-inside-avoid mb-5">
+            <ClubCard club={club} index={idx} />
+          </div>
+        ))}
       </div>
 
-      {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:max-w-[70vw]">
-        {/* Data load failed — show debug panel */}
+      {/* ── Desktop scattered canvas — locked to a single viewport ── */}
+      <main
+        className="hidden lg:flex relative w-full items-center justify-center overflow-hidden bg-canvas"
+        style={{ height: `calc(100vh - ${NAV_HEIGHT}px)` }}
+      >
+        {/* Error / empty state */}
         {initialClubs.length === 0 && (
-          <div className="mb-8 rounded-xl border border-amber-400/40 bg-amber-50/60 p-5 font-mono text-sm dark:bg-amber-950/30">
-            <div className="mb-3 flex items-center gap-2 text-amber-700 dark:text-amber-400">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span className="font-semibold not-italic">資料載入失敗 · Debug 資訊</span>
-            </div>
-            <dl className="space-y-2 text-xs">
-              <div className="flex gap-3">
-                <dt className="w-36 shrink-0 text-muted-foreground">CLUBS_SHEET_URL</dt>
-                <dd className={debug.sheetUrlConfigured ? "text-foreground break-all" : "text-destructive"}>
-                  {debug.sheetUrlPreview}
-                </dd>
-              </div>
-              {debug.fetchStatus !== undefined && (
-                <div className="flex gap-3">
-                  <dt className="w-36 shrink-0 text-muted-foreground">HTTP Status</dt>
-                  <dd className={debug.fetchStatus === 200 ? "text-green-600 dark:text-green-400" : "text-destructive"}>
-                    {debug.fetchStatus}
-                  </dd>
-                </div>
-              )}
-              {debug.fetchError && (
-                <div className="flex gap-3">
-                  <dt className="w-36 shrink-0 text-muted-foreground">錯誤訊息</dt>
-                  <dd className="text-destructive break-all">{debug.fetchError}</dd>
-                </div>
-              )}
-              {debug.detectedHeaders && debug.detectedHeaders.length > 0 && (
-                <div className="flex gap-3">
-                  <dt className="w-36 shrink-0 text-muted-foreground">偵測到的欄位</dt>
-                  <dd className="text-foreground break-all">{debug.detectedHeaders.join(", ")}</dd>
-                </div>
-              )}
-              {debug.totalRows !== undefined && (
-                <div className="flex gap-3">
-                  <dt className="w-36 shrink-0 text-muted-foreground">CSV 資料列數</dt>
-                  <dd className="text-foreground">{debug.totalRows}</dd>
-                </div>
-              )}
-              {debug.parsedClubs !== undefined && (
-                <div className="flex gap-3">
-                  <dt className="w-36 shrink-0 text-muted-foreground">成功解析社團</dt>
-                  <dd className={debug.parsedClubs > 0 ? "text-green-600 dark:text-green-400" : "text-destructive"}>
-                    {debug.parsedClubs}
-                  </dd>
-                </div>
-              )}
-              {debug.rawCsvPreview && (
-                <div className="mt-3 flex flex-col gap-1">
-                  <dt className="text-muted-foreground">原始 CSV（前 600 字元）</dt>
-                  <dd>
-                    <pre className="overflow-x-auto rounded-md bg-secondary/50 p-3 text-[11px] leading-relaxed text-foreground whitespace-pre-wrap break-all">
-                      {debug.rawCsvPreview}
-                    </pre>
-                  </dd>
-                </div>
-              )}
-            </dl>
+          <div className="flex w-full max-w-xl items-center justify-center px-8">
+            <DebugPanel debug={debug} />
           </div>
         )}
 
-        {/* Search returned nothing (but data loaded fine) */}
-        {initialClubs.length > 0 && filteredClubs.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="rounded-full bg-secondary/50 p-4">
-              <Search className="h-8 w-8 text-muted-foreground" />
+        {/* Virtual canvas — scaled uniformly via CSS transform so everything
+            fits the available area without scrolling. */}
+        {initialClubs.length > 0 && (
+          <div
+            className="relative shrink-0"
+            style={{
+              width:  VIRTUAL_WIDTH,
+              height: virtualHeight,
+              transform: `scale(${scale})`,
+              transformOrigin: "center center",
+            }}
+          >
+            {/* Centred title — in the centre column's first-row slot */}
+            <div
+              className="pointer-events-none select-none absolute flex justify-center z-10"
+              style={{ top: titleTop, left: 0, width: VIRTUAL_WIDTH }}
+            >
+              <h1
+                className="text-[80px] xl:text-[108px] font-bold text-center text-graphite"
+                style={{ letterSpacing: "-0.04em", lineHeight: 0.9 }}
+              >
+                社團總覽
+              </h1>
             </div>
-            <h3 className="mt-4 text-lg font-medium text-foreground">
-              找不到符合條件的社團
-            </h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              請嘗試其他搜尋關鍵字或分類
-            </p>
-          </div>
-        )}
 
-        {filteredClubs.length > 0 && (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredClubs.map((club) => (
-              <ClubCard key={club.id} club={club} />
-            ))}
+            {/* Absolutely positioned club cards — TITLE_SLOT is skipped */}
+            {initialClubs.map((club, idx) => {
+              const layout = getSlotLayout(getCardSlot(idx))
+              return (
+                <div
+                  key={club.id}
+                  className="absolute"
+                  style={{ left: layout.leftPx, top: layout.top }}
+                >
+                  <ClubCard
+                    club={club}
+                    index={idx}
+                    width={layout.width}
+                    height={layout.height}
+                  />
+                </div>
+              )
+            })}
           </div>
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="mt-16 border-t border-border/50 bg-card/30">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <p className="text-center text-sm text-muted-foreground">
-            © 數位實驗高中學生會秘書部
-          </p>
+    </div>
+  )
+}
+
+// ── Debug panel (only shown when clubs fail to load) ─────────────────────────
+function DebugPanel({ debug }: { debug: FetchDebug }) {
+  return (
+    <div className="rounded-xl border border-terracotta/30 bg-terracotta/5 p-6">
+      <div className="mb-4 flex items-center gap-2 text-graphite">
+        <AlertTriangle className="h-4 w-4 shrink-0 text-terracotta" />
+        <span className="text-[14px] font-medium">資料載入失敗 · Debug 資訊</span>
+      </div>
+      <dl className="space-y-2.5 font-mono text-[12px]">
+        <div className="flex gap-3">
+          <dt className="w-36 shrink-0 text-ash-gray">CLUBS_SHEET_URL</dt>
+          <dd className={debug.sheetUrlConfigured ? "break-all text-graphite" : "text-terracotta"}>
+            {debug.sheetUrlPreview}
+          </dd>
         </div>
-      </footer>
+        {debug.fetchStatus !== undefined && (
+          <div className="flex gap-3">
+            <dt className="w-36 shrink-0 text-ash-gray">HTTP Status</dt>
+            <dd className={debug.fetchStatus === 200 ? "text-deep-forest" : "text-terracotta"}>
+              {debug.fetchStatus}
+            </dd>
+          </div>
+        )}
+        {debug.fetchError && (
+          <div className="flex gap-3">
+            <dt className="w-36 shrink-0 text-ash-gray">錯誤訊息</dt>
+            <dd className="break-all text-terracotta">{debug.fetchError}</dd>
+          </div>
+        )}
+        {debug.detectedHeaders && debug.detectedHeaders.length > 0 && (
+          <div className="flex gap-3">
+            <dt className="w-36 shrink-0 text-ash-gray">偵測到的欄位</dt>
+            <dd className="break-all text-graphite">{debug.detectedHeaders.join(", ")}</dd>
+          </div>
+        )}
+        {debug.totalRows !== undefined && (
+          <div className="flex gap-3">
+            <dt className="w-36 shrink-0 text-ash-gray">CSV 資料列數</dt>
+            <dd className="text-graphite">{debug.totalRows}</dd>
+          </div>
+        )}
+        {debug.parsedClubs !== undefined && (
+          <div className="flex gap-3">
+            <dt className="w-36 shrink-0 text-ash-gray">成功解析社團</dt>
+            <dd className={debug.parsedClubs > 0 ? "text-deep-forest" : "text-terracotta"}>
+              {debug.parsedClubs}
+            </dd>
+          </div>
+        )}
+        {debug.rawCsvPreview && (
+          <div className="mt-4 flex flex-col gap-2">
+            <dt className="text-ash-gray">原始 CSV（前 600 字元）</dt>
+            <dd>
+              <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-xl bg-canvas p-4 text-[11px] leading-relaxed text-graphite">
+                {debug.rawCsvPreview}
+              </pre>
+            </dd>
+          </div>
+        )}
+      </dl>
     </div>
   )
 }
